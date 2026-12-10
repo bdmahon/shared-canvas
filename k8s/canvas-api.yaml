@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canvas-api
+spec:
+  replicas: 3                     # 3 identical pods; Kubernetes keeps 3 running
+  selector:
+    matchLabels: { app: canvas-api }      # "these pods belong to this Deployment"
+  template:                       # the pod blueprint
+    metadata:
+      labels: { app: canvas-api }
+    spec:
+      containers:
+        - name: canvas-api
+          image: shared-canvas/canvas-api:1.0
+          imagePullPolicy: Never  # image is built locally inside Minikube, not pulled from a registry
+          ports:
+            - containerPort: 3000
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379   # "redis" is the Service name above
+          readinessProbe:         # only send traffic to a pod once this answers
+            httpGet: { path: /healthz, port: 3000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:          # restart the pod if this stops answering
+            httpGet: { path: /healthz, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canvas-api
+spec:
+  type: ClusterIP                 # internal only; nginx (frontend) talks to it
+  selector: { app: canvas-api }
+  ports:
+    - port: 3000
+      targetPort: 3000

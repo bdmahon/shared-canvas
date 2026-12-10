@@ -1,0 +1,32 @@
+# Redis: 1 replica on purpose. Each Redis pod would hold its own separate
+# copy of the data, so 3 independent pods would mean 3 different drawings.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+---
+# A Service gives the pods a stable name ("redis") and IP inside the cluster.
+# ClusterIP = reachable only from inside Kubernetes, which is what we want.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  type: ClusterIP
+  selector: { app: redis }
+  ports:
+    - port: 6379
+      targetPort: 6379
